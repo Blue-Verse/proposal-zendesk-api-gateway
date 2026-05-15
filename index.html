@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="기간계 시스템과 Zendesk 연동 기능 개발 — 프로젝트 제안서" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['SUIT Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              600: '#0284c7',
+              700: '#0369a1'
+            }
+          },
+          boxShadow: {
+            soft: '0 10px 30px -18px rgba(15, 23, 42, 0.35)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { color-scheme: light; font-size: 16px; }
+    body {
+      font-family: 'SUIT Variable', sans-serif;
+      font-size: 1rem;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(14, 165, 233, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(2, 132, 199, 0.06), transparent 48%);
+    }
+    .doc-content h1, .doc-content h2, .doc-content h3, .doc-content h4 {
+      color: rgb(15 23 42); font-weight: 700; letter-spacing: -0.01em;
+      line-height: 1.3; margin-top: 1.6em; margin-bottom: 0.7em;
+    }
+    .doc-content h1 { font-size: 2rem; margin-top: 0.2em; }
+    .doc-content h2 { font-size: 1.4rem; }
+    .doc-content h3 { font-size: 1.15rem; }
+    .doc-content p, .doc-content li {
+      color: rgb(51 65 85); line-height: 1.8; font-size: 1rem;
+    }
+    .doc-content p, .doc-content ul, .doc-content ol,
+    .doc-content table, .doc-content pre, .doc-content blockquote {
+      margin-bottom: 1rem;
+    }
+    .doc-content ul, .doc-content ol { padding-left: 1.2rem; }
+    .doc-content ul { list-style: disc; }
+    .doc-content ol { list-style: decimal; }
+    .doc-content table {
+      width: 100%; border-collapse: collapse;
+      border: 1px solid rgb(226 232 240); border-radius: 0.75rem;
+      overflow: hidden; font-size: 1rem;
+    }
+    .doc-content th, .doc-content td {
+      border: 1px solid rgb(226 232 240); padding: 0.7rem 0.8rem;
+      text-align: left; vertical-align: top;
+    }
+    .doc-content th {
+      background: rgb(248 250 252); color: rgb(30 41 59); font-weight: 600;
+    }
+    .doc-content pre, .doc-content code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .doc-content pre {
+      background: rgb(15 23 42); color: rgb(226 232 240);
+      padding: 1rem; border-radius: 0.75rem; overflow-x: auto;
+      font-size: 1rem; line-height: 1.65;
+    }
+    .doc-content p code, .doc-content li code,
+    .doc-content td code, .doc-content th code {
+      background: rgb(241 245 249); color: rgb(15 23 42);
+      border: 1px solid rgb(226 232 240); border-radius: 0.4rem;
+      padding: 0.08rem 0.4rem; font-size: 1em;
+    }
+    .doc-content blockquote {
+      border-left: 3px solid rgb(14 165 233); padding-left: 0.85rem;
+      color: rgb(71 85 105); background: rgb(240 249 255);
+      border-radius: 0.5rem; padding-top: 0.55rem; padding-bottom: 0.55rem;
+    }
+    .text-xs { font-size: 1rem !important; }
+    .timeline { position: relative; padding-left: 2rem; }
+    .timeline::before {
+      content: ''; position: absolute; left: 0.6rem; top: 0.25rem; bottom: 0.25rem;
+      width: 2px; background: rgb(186 230 253);
+    }
+    .timeline-item { position: relative; margin-bottom: 1.75rem; }
+    .timeline-item::before {
+      content: ''; position: absolute; left: -1.65rem; top: 0.35rem;
+      width: 0.75rem; height: 0.75rem; border-radius: 50%;
+      background: rgb(2 132 199); border: 3px solid rgb(224 242 254);
+    }
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+    #sidebar-backdrop { display: none; }
+    #sidebar-backdrop.open { display: block; }
+    @media (max-width: 1023px) {
+      #sidebar { transform: translateX(-100%); transition: transform 0.2s ease; position: fixed; top: 0; left: 0; z-index: 40; height: 100vh; width: 80vw; max-width: 320px; }
+      #sidebar.open { transform: translateX(0); }
+    }
+  </style>
+  <title>기간계 시스템과 Zendesk 연동 기능 개발 — 프로젝트 제안서</title>
+</head>
+<body class="text-slate-800 font-sans antialiased">
+  <div class="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
+
+    <header class="mb-6 rounded-2xl border border-slate-200/70 bg-white/85 px-5 py-3 shadow-soft backdrop-blur">
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="sidebar-toggle" class="lg:hidden inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:border-sky-300 hover:text-sky-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          메뉴
+        </button>
+        <a href="#home" class="inline-flex items-center shrink-0 text-sm font-bold tracking-tight text-slate-800">
+          프로젝트 제안서
+        </a>
+        <div class="hidden sm:block ml-auto text-right">
+          <p class="text-sm font-semibold tracking-[0.04em] text-sky-700/90">기간계 시스템과 Zendesk 연동 기능 개발</p>
+          <p class="text-xs text-slate-400">통합 API 게이트웨이 구축 제안</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+
+      <div id="sidebar-backdrop" class="fixed inset-0 bg-black/30 z-30 lg:hidden" onclick="closeSidebar()"></div>
+      <aside id="sidebar" class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-soft backdrop-blur lg:sticky lg:top-6 lg:h-[calc(100vh-4rem)] lg:overflow-auto">
+        <nav id="nav" class="space-y-1">
+          <a href="#home" data-page="home" class="nav-link block rounded-xl border px-3 py-2 text-sm border-sky-200 bg-sky-50 font-medium text-sky-700">홈</a>
+          <div class="my-3 border-t border-slate-200"></div>
+          <p class="mb-2 mt-1 px-1 text-sm font-semibold tracking-[0.14em] text-slate-400">제안서</p>
+          <a href="#overview" data-page="overview" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">프로젝트 소개</a>
+          <a href="#estimate" data-page="estimate" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">견적서</a>
+          <a href="#manday" data-page="manday" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">공수계산서</a>
+          <a href="#prd" data-page="prd" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">PRD</a>
+          <div class="my-3 border-t border-slate-200"></div>
+          <p class="mb-2 mt-1 px-1 text-sm font-semibold tracking-[0.14em] text-slate-400">일정 & 경험</p>
+          <a href="#timeline" data-page="timeline" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">일정 제안</a>
+          <a href="#portfolio" data-page="portfolio" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">유사 프로젝트 경험</a>
+        </nav>
+      </aside>
+
+      <main class="min-w-0">
+
+        <!-- HOME -->
+        <div id="page-home" class="page-section active space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-6 shadow-soft backdrop-blur md:p-8">
+            <p class="mb-2 text-xs font-semibold tracking-[0.2em] text-sky-700/80">프로젝트 제안서</p>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">기간계 시스템과 Zendesk 연동 기능 개발</h1>
+            <p class="mt-3 max-w-3xl text-sm leading-7 text-slate-600 md:text-base">사내 기간계 시스템과 Zendesk를 잇는 통합 API 게이트웨이를 신규 구축합니다. 인증·라우팅·로깅을 일원화하고, 외부 시스템 티켓·라이선스·감사로그·배치를 단일 서버 구조로 정리하여 운영 안정성과 향후 유지보수 효율을 함께 확보합니다.</p>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <span class="inline-flex rounded-full border border-sky-200 bg-sky-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-sky-700">17,000,000원 (VAT 별도)</span>
+              <span class="inline-flex rounded-full border border-sky-200 bg-sky-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-sky-700">90일</span>
+              <span class="inline-flex rounded-full border border-amber-200 bg-amber-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-amber-700">SaaS·솔루션 / API 게이트웨이</span>
+              <a href="https://www.wishket.com/project/155358/" target="_blank" rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-500 transition hover:border-sky-300 hover:text-sky-700">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                원본 공고
+              </a>
+            </div>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <a href="#overview" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">소개</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">프로젝트 소개</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">통합 API 게이트웨이 구조 분석, 핵심 요구사항, 제안 포인트</p>
+            </a>
+            <a href="#estimate" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">비용</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">견적서</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">항목별 비용 산출 근거 및 상세 견적</p>
+            </a>
+            <a href="#manday" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">공수</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">공수계산서</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">기능별 개발 공수(M/D) 산출 내역</p>
+            </a>
+            <a href="#prd" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">기획</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">PRD</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">기능 요구사항 정의서, 사용자 정의, 비기능 요건</p>
+            </a>
+            <a href="#timeline" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">일정</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">일정 제안</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">90일 5단계 마일스톤 및 산출물 일정표</p>
+            </a>
+            <a href="#portfolio" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">경험</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">유사 프로젝트 경험</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">대규모 BE + 외부 API 다수 연동 + 배치 운영 경험</p>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">200+</p>
+              <p class="mt-1 text-sm text-slate-500">유사 프로젝트 최대 API 엔드포인트</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">15+</p>
+              <p class="mt-1 text-sm text-slate-500">기 수행 외부 API 연동</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">3</p>
+              <p class="mt-1 text-sm text-slate-500">분리 운영 환경 (LOCAL/DEV/PROD)</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">4종</p>
+              <p class="mt-1 text-sm text-slate-500">납품 산출물 (아키텍처/API/ERD/배포)</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-brand-50 p-6 text-center shadow-soft md:p-10">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 md:text-2xl">함께 만들어 가겠습니다</h2>
+            <p class="mx-auto mt-3 max-w-lg text-sm leading-7 text-slate-600">각 메뉴를 클릭하시면 상세 내용을 확인하실 수 있습니다.</p>
+          </div>
+        </div>
+
+        <!-- OVERVIEW -->
+        <div id="page-overview" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>프로젝트 소개</h1>
+              <blockquote>사내 기간계 시스템과 Zendesk를 단일 게이트웨이 구조로 연결하여, 인증·라우팅·로깅을 일원화하고 향후 유지보수가 용이한 백엔드를 구축합니다.</blockquote>
+
+              <h2>프로젝트 개요</h2>
+              <table>
+                <tr><th>항목</th><th>내용</th></tr>
+                <tr><td>프로젝트명</td><td><a href="https://www.wishket.com/project/155358/" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline decoration-sky-300 hover:decoration-sky-500">기간계 시스템과 Zendesk 연동 기능 개발</a></td></tr>
+                <tr><td>카테고리</td><td>SaaS·솔루션 / CRM 고객관리 / API 게이트웨이</td></tr>
+                <tr><td>제안 금액</td><td>17,000,000원 (VAT 별도)</td></tr>
+                <tr><td>제안 기간</td><td>90일 (계약 체결 후 즉시 시작)</td></tr>
+                <tr><td>핵심 기술</td><td>Java 8+, Spring MVC, Maven, MyBatis, Oracle/MariaDB, Logback, Zendesk REST API</td></tr>
+                <tr><td>운영 환경</td><td>LOCAL / DEV / PROD 3단계 분리</td></tr>
+              </table>
+
+              <h2>핵심 요구사항 분석</h2>
+              <ul>
+                <li><strong>통합 API 게이트웨이 신규 구축</strong> — 파편화된 기존 연동을 걷어내고 인증·라우팅·로깅을 단일 서버 구조로 일원화</li>
+                <li><strong>Zendesk REST API 양방향 연동</strong> — 티켓 생성·수정·조회, 사용자/조직 관리, 상담사 화면에서 실시간 고객 정보 조회</li>
+                <li><strong>외부 시스템 티켓 데이터 양방향 연동</strong> — 시스템별로 상이한 데이터 포맷·전송 방식에 맞춘 케이스별 처리 로직</li>
+                <li><strong>라이선스 발급·관리</strong> — 제품 유형별 라이선스 처리 및 외부 라이선스 서버 통신</li>
+                <li><strong>감사로그 기록·조회·검색</strong> — 보안 요건을 충족하는 구조 설계, 시스템 내 주요 활동 로그</li>
+                <li><strong>ERP 외부 API 연동</strong> — 비동기 상태 변화 수신 및 자동 업데이트·분기 처리</li>
+                <li><strong>사용자/조직 관리 + 외부 고객DB 동기화</strong> — 플랫폼 내 사용자 생성·조회, 조직 단위 데이터 관리</li>
+                <li><strong>운영 배치</strong> — 조직 생성·티켓 자동 삭제·고객DB 동기화 등 주기/수동 배치 다수</li>
+                <li><strong>멀티파트 파일 업로드 + SendSafely 보안 연동</strong> — 외부 파일 보안 서비스 통신</li>
+                <li><strong>Oracle + MariaDB 이중 DB</strong> — 환경별 DataSource 분리, MyBatis Mapper 설계</li>
+                <li><strong>환경별 설정 분리</strong> — LOCAL/DEV/PROD 3단계, Logback 환경별 로그 정책</li>
+                <li><strong>독립 개발 역량</strong> — API 명세서 기반 단독 진행 가능</li>
+              </ul>
+
+              <h2>제안 포인트</h2>
+              <p>단순 기능 구현을 넘어, <strong>운영 단계에서 흔들리지 않는 게이트웨이 구조</strong>를 만드는 것을 목표로 합니다. 다음 다섯 가지 방향으로 진행합니다.</p>
+              <ol>
+                <li><strong>게이트웨이 코어 레이어 분리 설계</strong> — 인증(Basic Auth/Token), 라우팅, 로깅, 예외 처리를 횡단 관심사로 분리하여 신규 외부 연동 추가 시 영향 범위를 최소화합니다.</li>
+                <li><strong>이중 DB(Oracle + MariaDB) MyBatis 분리 설계</strong> — DataSource·SqlSessionFactory·Mapper 패키지를 DB별로 분리하고, 트랜잭션 경계와 글로벌 예외 처리를 명확히 정의합니다.</li>
+                <li><strong>외부 연동 어댑터 패턴</strong> — Zendesk·ERP·SendSafely·라이선스 서버 각각을 인터페이스 + 구현체 어댑터로 분리하여 시스템 교체·확장에 견고하게 대응합니다.</li>
+                <li><strong>배치 표준화</strong> — 조직 생성·티켓 자동 삭제·고객DB 동기화를 멱등성·재시도·실패 로그가 표준화된 단일 배치 프레임 위에 구현합니다.</li>
+                <li><strong>3환경 분리 + Logback 환경별 설정 + 운영 가이드 문서화</strong> — 운영 중인 서비스의 무중단 전환을 고려한 배포 가이드와 환경별 설정 매트릭스를 산출물로 함께 제공합니다.</li>
+              </ol>
+
+              <h2>사용 기술 및 툴</h2>
+              <h3>개발 기술</h3>
+              <div class="flex flex-wrap gap-2 not-prose mb-4">
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Java 8+</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Spring Framework (MVC)</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Maven</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">MyBatis</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Oracle</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">MariaDB</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Logback</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Basic Auth / API Token</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Zendesk REST API</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">ERP API</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">SendSafely API</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Swagger / OpenAPI</span>
+              </div>
+              <h3>협업 및 커뮤니케이션</h3>
+              <div class="flex flex-wrap gap-2 not-prose">
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Slack / 카카오톡</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Zoom / Google Meet</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Notion / Google Docs</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">GitHub Issues</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">GitHub (소스 관리)</span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- ESTIMATE -->
+        <div id="page-estimate" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>견적서</h1>
+              <blockquote>본 견적서는 공고 요구사항 분석과 유사 프로젝트 수행 경험을 기반으로 산출되었습니다.</blockquote>
+
+              <h2>견적 요약</h2>
+              <table>
+                <tr><th>항목</th><th>내용</th></tr>
+                <tr><td>프로젝트명</td><td>기간계 시스템과 Zendesk 연동 기능 개발</td></tr>
+                <tr><td>제안 금액</td><td><strong>17,000,000원 (VAT 별도)</strong></td></tr>
+                <tr><td>제안 기간</td><td>90일</td></tr>
+                <tr><td>견적 유효기간</td><td>제안일로부터 30일</td></tr>
+                <tr><td>지급 조건</td><td>계약 체결 시 30% / 중간 인수 시 40% / 최종 인수 시 30% (협의 가능)</td></tr>
+              </table>
+
+              <h2>상세 견적 내역</h2>
+              <table>
+                <thead>
+                  <tr><th>구분</th><th>항목</th><th>수량</th><th>금액 (원)</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>기획·설계</td><td>아키텍처 설계서 / API 명세서 / DB ERD / 테이블 정의서</td><td>1식</td><td>2,400,000</td></tr>
+                  <tr><td>BE 코어</td><td>게이트웨이 인증(Basic Auth·Token) / 라우팅 / 로깅 / 예외 처리 / 이중 DB MyBatis 설정</td><td>1식</td><td>2,400,000</td></tr>
+                  <tr><td>BE 연동</td><td>Zendesk REST API 연동(티켓·사용자·조직) / 외부 시스템 양방향 티켓 연동 / ERP 비동기 연동</td><td>1식</td><td>4,200,000</td></tr>
+                  <tr><td>BE 부가</td><td>라이선스 발급·관리 / 감사로그 관리 (기록·조회·검색)</td><td>1식</td><td>1,800,000</td></tr>
+                  <tr><td>BE 운영</td><td>사용자·조직 관리 / 고객DB 동기화 / 배치(조직 생성·티켓 자동삭제·고객DB 동기화)</td><td>1식</td><td>2,800,000</td></tr>
+                  <tr><td>BE 보조</td><td>멀티파트 업로드 + SendSafely 연동 / 환경별 설정 분리 + Logback</td><td>1식</td><td>1,400,000</td></tr>
+                  <tr><td>QA·배포·문서</td><td>3환경(LOCAL/DEV/PROD) 배포 / 통합 테스트 / 빌드·배포 가이드 문서</td><td>1식</td><td>2,000,000</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr><th colspan="3">합계 (VAT 별도)</th><th>17,000,000</th></tr>
+                </tfoot>
+              </table>
+
+              <h2>산정 근거</h2>
+              <ul>
+                <li>공고에 명시된 ① ~ ⑥ 주요 기능을 기능 그룹 단위로 분해하여 비용 산출</li>
+                <li>유사 프로젝트(대규모 백엔드 API·외부 시스템 다수 연동·배치 운영) 수행 단가를 기준으로 책정</li>
+                <li>3환경(LOCAL/DEV/PROD) 배포 비용 및 4종 산출물 작성 공수 포함</li>
+                <li>월 단위 유지보수·고도화는 별도 협의 (본 견적 범위 외)</li>
+              </ul>
+
+              <h2>포함 사항</h2>
+              <ul>
+                <li>시스템 아키텍처 설계서, API 명세서(Swagger 포함), DB ERD 및 테이블 정의서</li>
+                <li>소스 코드 원본 및 빌드/배포 가이드 문서</li>
+                <li>LOCAL / DEV / PROD 3환경 배포 및 환경별 설정 매트릭스</li>
+                <li>1개월 무상 하자 보수</li>
+              </ul>
+
+              <h2>불포함 사항</h2>
+              <ul>
+                <li>서버 인프라 비용 (사내 호스팅 환경, 운영 환경 라이선스 등)</li>
+                <li>Zendesk·SendSafely·ERP 등 외부 서비스 라이선스/사용 비용</li>
+                <li>월 단위 유지보수·고도화 (별도 계약으로 협의)</li>
+                <li>본 게이트웨이 외 사내 기간계 시스템 내부 로직 개발</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- MANDAY -->
+        <div id="page-manday" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>공수계산서</h1>
+              <blockquote>기능별 개발 공수(Man-Day)를 산출하여 일정과 비용의 근거를 제시합니다.</blockquote>
+
+              <h2>공수 요약</h2>
+              <table>
+                <tr><th>구분</th><th>공수 (M/D)</th><th>비율</th></tr>
+                <tr><td>기획·설계</td><td>8</td><td>13%</td></tr>
+                <tr><td>BE 코어 (게이트웨이·인증·라우팅·로깅·DB)</td><td>8</td><td>13%</td></tr>
+                <tr><td>BE 외부 연동 (Zendesk·외부 시스템·ERP)</td><td>10</td><td>17%</td></tr>
+                <tr><td>BE 부가 (라이선스·감사로그)</td><td>7</td><td>12%</td></tr>
+                <tr><td>BE 운영 (사용자·조직·고객DB·배치)</td><td>12</td><td>20%</td></tr>
+                <tr><td>BE 보조 (SendSafely·환경설정·Logback)</td><td>5</td><td>8%</td></tr>
+                <tr><td>QA·배포·문서</td><td>10</td><td>17%</td></tr>
+                <tr><th>합계</th><th>60 M/D</th><th>100%</th></tr>
+              </table>
+
+              <h2>기능별 상세 공수</h2>
+              <table>
+                <thead>
+                  <tr><th>기능 영역</th><th>세부 작업</th><th>담당</th><th>공수 (M/D)</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td rowspan="3">기획·설계</td><td>시스템 아키텍처 설계서 작성</td><td>BE/설계</td><td>3</td></tr>
+                  <tr><td>API 명세서 (Swagger/OpenAPI) 초안</td><td>BE/설계</td><td>3</td></tr>
+                  <tr><td>DB ERD 및 테이블 정의서</td><td>BE/설계</td><td>2</td></tr>
+                  <tr><td rowspan="3">BE 코어</td><td>게이트웨이 인증 (Basic Auth + Token)</td><td>BE</td><td>3</td></tr>
+                  <tr><td>라우팅 / 로깅 / 글로벌 예외 처리</td><td>BE</td><td>3</td></tr>
+                  <tr><td>이중 DB(Oracle/MariaDB) MyBatis 구성 + DataSource 분리</td><td>BE</td><td>2</td></tr>
+                  <tr><td rowspan="3">BE 외부 연동</td><td>Zendesk REST API 연동 (티켓·사용자·조직)</td><td>BE</td><td>4</td></tr>
+                  <tr><td>외부 시스템 티켓 양방향 연동 (포맷별 분기)</td><td>BE</td><td>4</td></tr>
+                  <tr><td>ERP 외부 API 연동 (비동기 상태 수신)</td><td>BE</td><td>2</td></tr>
+                  <tr><td rowspan="2">BE 부가</td><td>라이선스 발급·관리 + 외부 라이선스 서버 통신</td><td>BE</td><td>3</td></tr>
+                  <tr><td>감사로그 기록·조회·검색 (보안 요건)</td><td>BE</td><td>4</td></tr>
+                  <tr><td rowspan="3">BE 운영</td><td>사용자/조직 관리 + 고객DB 동기화</td><td>BE</td><td>4</td></tr>
+                  <tr><td>배치 - 조직 생성 / 티켓 자동삭제</td><td>BE</td><td>4</td></tr>
+                  <tr><td>배치 - 고객DB 동기화 + 멱등성·재시도</td><td>BE</td><td>4</td></tr>
+                  <tr><td rowspan="2">BE 보조</td><td>멀티파트 파일 업로드 + SendSafely 연동</td><td>BE</td><td>3</td></tr>
+                  <tr><td>환경별 설정 분리 + Logback 환경별 로그 정책</td><td>BE</td><td>2</td></tr>
+                  <tr><td rowspan="3">QA·배포·문서</td><td>3환경(LOCAL/DEV/PROD) 배포 및 검증</td><td>BE/QA</td><td>4</td></tr>
+                  <tr><td>통합 테스트 + 외부 연동 시나리오 검증</td><td>BE/QA</td><td>3</td></tr>
+                  <tr><td>빌드·배포 가이드 문서 작성</td><td>BE</td><td>3</td></tr>
+                </tbody>
+              </table>
+
+              <h2>산정 기준</h2>
+              <ul>
+                <li>1 M/D = 8시간 기준 (1인 1일 작업량)</li>
+                <li>주 5일 근무 기준</li>
+                <li>버퍼 10~15% 포함</li>
+                <li>유사 프로젝트 수행 경험을 바탕으로 효율적 개발 진행</li>
+                <li>커뮤니케이션 오버헤드 (주간 미팅·이슈 응대) 별도 포함</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- PRD -->
+        <div id="page-prd" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>PRD (Product Requirements Document)</h1>
+              <blockquote>본 게이트웨이의 기능 요구사항을 정의하고 범위를 명확히 합니다.</blockquote>
+
+              <h2>1. 프로젝트 배경 및 목적</h2>
+              <p>당사 고객센터는 Zendesk를 활용하여 상담 운영을 진행하고 있으며, 사내 기간계 시스템과는 다수의 파편화된 연동 방식이 혼재되어 있습니다. 본 프로젝트는 이를 <strong>단일 API 게이트웨이 서버</strong>로 통합하여, 상담사가 Zendesk 화면에서 고객 정보를 실시간 조회하고 티켓 이관·라이선스 발급·감사로그 기록 등 업무 전반의 흐름이 일관된 인증·라우팅·로깅 위에서 처리되도록 하는 것을 목적으로 합니다.</p>
+              <p>운영 환경은 LOCAL / DEV / PROD 3단계로 분리하며, 향후 월 단위 유지보수·고도화가 용이한 구조로 설계·납품합니다.</p>
+
+              <h2>2. 사용자 정의</h2>
+              <table>
+                <thead>
+                  <tr><th>사용자 유형</th><th>설명</th><th>주요 기능</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>상담사 (Zendesk)</td><td>Zendesk UI를 통해 게이트웨이에 요청</td><td>고객 정보 실시간 조회, 티켓 이관, 라이선스 발급 요청</td></tr>
+                  <tr><td>사내 기간계 시스템</td><td>게이트웨이를 통해 Zendesk·외부 시스템에 데이터 송수신</td><td>티켓 양방향 연동, 사용자/조직 동기화, 라이선스 발급</td></tr>
+                  <tr><td>ERP 시스템</td><td>비동기 상태 변화 이벤트 송신</td><td>상태 변화 수신 → 게이트웨이 → 후속 분기 처리</td></tr>
+                  <tr><td>외부 라이선스 서버</td><td>라이선스 발급·검증</td><td>제품 유형별 라이선스 처리 API</td></tr>
+                  <tr><td>SendSafely</td><td>외부 파일 보안 서비스</td><td>멀티파트 업로드 파일의 안전한 전달</td></tr>
+                  <tr><td>운영자/관리자</td><td>게이트웨이 운영·모니터링</td><td>감사로그 조회·검색, 배치 수동 실행, 환경별 설정 관리</td></tr>
+                </tbody>
+              </table>
+
+              <h2>3. 기능 요구사항</h2>
+
+              <h3>3.1 통합 API 게이트웨이 코어</h3>
+              <ul>
+                <li><strong>[필수]</strong> Basic Auth / API Token 기반 인증·인가</li>
+                <li><strong>[필수]</strong> 경로/태그 기반 라우팅 (외부 시스템별 분기)</li>
+                <li><strong>[필수]</strong> 요청·응답·예외 통합 로깅 (Logback, 환경별 정책)</li>
+                <li><strong>[필수]</strong> 글로벌 예외 처리 + 표준 에러 응답 포맷</li>
+              </ul>
+
+              <h3>3.2 Zendesk 연동</h3>
+              <ul>
+                <li><strong>[필수]</strong> 티켓 생성·수정·조회 API 연동</li>
+                <li><strong>[필수]</strong> 사용자(엔드유저) 생성·조회·갱신</li>
+                <li><strong>[필수]</strong> 조직(Organization) 생성·조회·갱신</li>
+                <li><strong>[필수]</strong> 상담사 화면에서의 실시간 고객 정보 조회 응답 SLA</li>
+              </ul>
+
+              <h3>3.3 외부 시스템 티켓 양방향 연동</h3>
+              <ul>
+                <li><strong>[필수]</strong> 사내 업무 시스템 ↔ 상담 플랫폼 간 티켓 데이터 동기화</li>
+                <li><strong>[필수]</strong> 시스템별 데이터 포맷·전송 방식 변환 어댑터</li>
+                <li><strong>[필수]</strong> 케이스별 분기 로직 (티켓 상태/유형 기반)</li>
+              </ul>
+
+              <h3>3.4 라이선스 처리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 제품 유형별 라이선스 발급 API</li>
+                <li><strong>[필수]</strong> 외부 라이선스 서버 통신 (실패 재시도·로깅)</li>
+                <li><strong>[필수]</strong> 라이선스 상태 관리 (발급/유효/만료/회수)</li>
+              </ul>
+
+              <h3>3.5 감사로그 관리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 시스템 내 주요 활동 로그 기록 (Who/When/What/Where)</li>
+                <li><strong>[필수]</strong> 조회·검색 API (기간/사용자/액션 필터)</li>
+                <li><strong>[필수]</strong> 보안 요건 충족 구조 (변조 방지·접근 제어)</li>
+              </ul>
+
+              <h3>3.6 ERP 외부 시스템 연동</h3>
+              <ul>
+                <li><strong>[필수]</strong> 비동기 상태 변화 수신 엔드포인트</li>
+                <li><strong>[필수]</strong> 상태 기반 분기 처리 (사용자/조직/티켓 후속 액션)</li>
+                <li><strong>[필수]</strong> 재시도 큐 또는 실패 로그 보관</li>
+              </ul>
+
+              <h3>3.7 사용자 및 조직 관리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 플랫폼 내 사용자 생성·조회</li>
+                <li><strong>[필수]</strong> 조직 단위 데이터 관리</li>
+                <li><strong>[필수]</strong> 외부 고객 DB와의 동기화 (단방향/양방향 정책 결정)</li>
+              </ul>
+
+              <h3>3.8 운영 배치 처리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 조직 자동 생성 배치</li>
+                <li><strong>[필수]</strong> 티켓 자동 삭제 배치 (보관 정책 기반)</li>
+                <li><strong>[필수]</strong> 고객 DB 동기화 배치 (멱등성·재시도·실패 로그)</li>
+                <li><strong>[필수]</strong> 수동 실행 지원 (운영자 트리거)</li>
+              </ul>
+
+              <h3>3.9 멀티파트 업로드 + SendSafely</h3>
+              <ul>
+                <li><strong>[필수]</strong> 멀티파트 파일 업로드 처리</li>
+                <li><strong>[필수]</strong> SendSafely 보안 전송 연동</li>
+              </ul>
+
+              <h2>4. 비기능 요구사항</h2>
+              <table>
+                <thead>
+                  <tr><th>항목</th><th>요구사항</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>성능</td><td>상담사 실시간 조회 응답 1초 이내 (외부 API 응답 시간 제외)</td></tr>
+                  <tr><td>가용성</td><td>3환경 분리 운영, 핫픽스 시 DEV·PROD 영향 격리</td></tr>
+                  <tr><td>보안</td><td>Basic Auth / Token 인증, 감사로그 변조 방지, 외부 파일 SendSafely 경유</td></tr>
+                  <tr><td>로깅</td><td>요청·응답·예외 로그 환경별 정책 분리 (Logback)</td></tr>
+                  <tr><td>유지보수성</td><td>외부 연동 어댑터 인터페이스 분리, 신규 시스템 추가 시 영향 범위 최소화</td></tr>
+                  <tr><td>이중 DB</td><td>Oracle / MariaDB 환경별 DataSource 분리, MyBatis Mapper 분리</td></tr>
+                  <tr><td>문서화</td><td>아키텍처 설계서, API 명세서, ERD, 빌드/배포 가이드 4종 산출</td></tr>
+                </tbody>
+              </table>
+
+              <h2>5. 기술 제약사항</h2>
+              <ul>
+                <li>언어: Java 8 이상</li>
+                <li>프레임워크: Spring Framework (Spring MVC)</li>
+                <li>빌드: Maven</li>
+                <li>DB: Oracle, MariaDB (환경별 분리)</li>
+                <li>ORM: MyBatis</li>
+                <li>인증: Basic Auth, API Token</li>
+                <li>외부 연동: Zendesk API, ERP API, SendSafely API, AMP</li>
+                <li>로깅: Logback (환경별 설정 분리)</li>
+                <li>운영 환경: LOCAL / DEV / PROD 3단계</li>
+              </ul>
+
+              <h2>6. 범위 외 사항 (Out of Scope)</h2>
+              <ul>
+                <li>Zendesk 자체 커스터마이징(앱/위젯 개발) — 별도 협의</li>
+                <li>사내 기간계 시스템 내부 비즈니스 로직 개발</li>
+                <li>운영 환경 서버 인프라 구축 및 호스팅</li>
+                <li>본 게이트웨이 외 추가 외부 시스템 신규 연동 (계약 범위 확정 외)</li>
+                <li>월 단위 유지보수·고도화 (별도 계약)</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- TIMELINE -->
+        <div id="page-timeline" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>일정 제안</h1>
+              <blockquote>총 90일 기준 5단계 마일스톤으로 분할 납품하여, 단계별 인수와 위험 조기 발견을 동시에 확보합니다.</blockquote>
+
+              <h2>전체 일정 요약</h2>
+              <table>
+                <thead>
+                  <tr><th>단계</th><th>기간</th><th>주요 산출물</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Phase 1: 기획 및 설계</td><td>Day 1–15</td><td>시스템 아키텍처 설계서, API 명세서(초안), DB ERD·테이블 정의서</td></tr>
+                  <tr><td>Phase 2: 게이트웨이 코어 개발</td><td>Day 16–35</td><td>인증·라우팅·로깅, 이중 DB MyBatis, 글로벌 예외 처리, DEV 환경 1차 배포</td></tr>
+                  <tr><td>Phase 3: 외부 연동 개발</td><td>Day 36–60</td><td>Zendesk·외부 시스템·ERP·라이선스 연동, 통합 테스트</td></tr>
+                  <tr><td>Phase 4: 부가 기능 및 배치</td><td>Day 61–75</td><td>감사로그·사용자/조직·고객DB 동기화·배치·SendSafely 연동</td></tr>
+                  <tr><td>Phase 5: QA · 배포 · 문서</td><td>Day 76–90</td><td>3환경 검증, 빌드·배포 가이드 문서, 최종 인수</td></tr>
+                </tbody>
+              </table>
+            </article>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <h2 class="mb-4 text-sm font-semibold tracking-[0.14em] text-slate-500">상세 타임라인</h2>
+            <div class="timeline">
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 1</p>
+                <h4 class="text-base font-semibold text-slate-900">기획 및 설계</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 1–15</p>
+                <p class="text-sm leading-7 text-slate-600">요구사항 확정, 시스템 아키텍처 설계, API 명세서 초안, DB ERD 및 테이블 정의서 작성</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>킥오프 + 사내 시스템 인터페이스 확인 (Day 1–3)</li>
+                  <li>게이트웨이 아키텍처 설계서 (Day 4–8)</li>
+                  <li>API 명세서 초안 + DB ERD (Day 9–15)</li>
+                  <li>산출물: 아키텍처 설계서, API 명세서 v0.1, ERD/테이블 정의서</li>
+                </ul>
+              </div>
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 2</p>
+                <h4 class="text-base font-semibold text-slate-900">게이트웨이 코어 개발</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 16–35</p>
+                <p class="text-sm leading-7 text-slate-600">Basic Auth/Token 인증, 라우팅·로깅·예외 처리, 이중 DB MyBatis 구성</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>Spring MVC 프로젝트 베이스 + Maven 구성</li>
+                  <li>Oracle / MariaDB DataSource 분리 + MyBatis Mapper 골조</li>
+                  <li>Basic Auth / Token 인증 + 글로벌 예외 처리 + Logback 환경별 설정</li>
+                  <li>DEV 환경 1차 배포 + 기본 헬스체크 API</li>
+                </ul>
+              </div>
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 3</p>
+                <h4 class="text-base font-semibold text-slate-900">외부 연동 개발</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 36–60</p>
+                <p class="text-sm leading-7 text-slate-600">Zendesk·외부 시스템 티켓·ERP·라이선스 서버 연동, 통합 테스트</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>Zendesk REST API 연동 (티켓·사용자·조직)</li>
+                  <li>외부 시스템 양방향 티켓 연동 (포맷별 어댑터)</li>
+                  <li>ERP 비동기 상태 변화 수신 + 분기 처리</li>
+                  <li>라이선스 발급·검증 + 외부 라이선스 서버 연동</li>
+                </ul>
+              </div>
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 4</p>
+                <h4 class="text-base font-semibold text-slate-900">부가 기능 및 배치</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 61–75</p>
+                <p class="text-sm leading-7 text-slate-600">감사로그, 사용자/조직 관리, 고객DB 동기화, 배치, SendSafely 연동</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>감사로그 기록·조회·검색 (보안 요건)</li>
+                  <li>사용자/조직 관리 + 외부 고객DB 동기화</li>
+                  <li>배치 3종 (조직 생성·티켓 자동삭제·고객DB 동기화) + 멱등성/재시도</li>
+                  <li>멀티파트 업로드 + SendSafely 연동</li>
+                </ul>
+              </div>
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 5</p>
+                <h4 class="text-base font-semibold text-slate-900">QA · 배포 · 문서</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 76–90</p>
+                <p class="text-sm leading-7 text-slate-600">3환경 검증, 통합 인수 시나리오, 빌드·배포 가이드 문서, 최종 산출물 납품</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>통합 테스트 + 외부 연동 시나리오 검증</li>
+                  <li>LOCAL / DEV / PROD 3환경 검증</li>
+                  <li>빌드·배포 가이드 문서 작성</li>
+                  <li>최종 인수 + 소스 코드 / 산출물 4종 납품</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h2>마일스톤 체크포인트</h2>
+              <table>
+                <thead>
+                  <tr><th>마일스톤</th><th>시점</th><th>검수 기준</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>M1: 설계 완료</td><td>Day 15</td><td>아키텍처 설계서 / API 명세서 / ERD 승인</td></tr>
+                  <tr><td>M2: 게이트웨이 코어 인수</td><td>Day 35</td><td>인증·라우팅·로깅 동작, DEV 환경 헬스체크</td></tr>
+                  <tr><td>M3: 외부 연동 인수</td><td>Day 60</td><td>Zendesk·외부 시스템·ERP·라이선스 연동 시나리오 검증</td></tr>
+                  <tr><td>M4: 전체 기능 인수</td><td>Day 75</td><td>감사로그·사용자/조직·배치·SendSafely 검증</td></tr>
+                  <tr><td>M5: 최종 인수</td><td>Day 90</td><td>3환경 운영 검증, 산출물 4종 + 빌드/배포 가이드 납품</td></tr>
+                </tbody>
+              </table>
+
+              <h2>커뮤니케이션 계획</h2>
+              <table>
+                <tr><th>항목</th><th>방식</th><th>주기</th></tr>
+                <tr><td>일일 진행 공유</td><td>Slack / 카카오톡</td><td>매일</td></tr>
+                <tr><td>주간 미팅</td><td>Zoom / Google Meet</td><td>주 1회</td></tr>
+                <tr><td>마일스톤 리뷰</td><td>화면 공유 + 문서</td><td>단계 완료 시</td></tr>
+                <tr><td>이슈 트래킹</td><td>GitHub Issues</td><td>상시</td></tr>
+                <tr><td>문서 공유</td><td>Notion / Google Docs</td><td>상시</td></tr>
+              </table>
+            </article>
+          </div>
+        </div>
+
+        <!-- PORTFOLIO -->
+        <div id="page-portfolio" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>유사 프로젝트 경험</h1>
+              <blockquote>본 프로젝트(통합 API 게이트웨이 + 외부 시스템 다수 연동 + 배치 + 인증·감사로그)와 유사한 기능·기술 스택을 활용한 수행 경험을 소개합니다.</blockquote>
+            </article>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">200+</p>
+              <p class="mt-1 text-sm text-slate-500">유사 프로젝트 최대 API 엔드포인트</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">15+</p>
+              <p class="mt-1 text-sm text-slate-500">기 수행 외부 API 연동</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">5계층</p>
+              <p class="mt-1 text-sm text-slate-500">유사 프로젝트 보안 레이어</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">3</p>
+              <p class="mt-1 text-sm text-slate-500">크론잡·배치 운영 자동화 경험</p>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">핀테크 / VC 펀드</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">VC 펀드 라이프사이클 관리 플랫폼</h3>
+              <p class="mt-1 text-sm text-slate-400">B2B 핀테크 · 14개월</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>GP/LP/스타트업 멀티 포탈 구조의 VC 펀드 라이프사이클 관리 플랫폼. 22 도메인 모듈, 200~300+ API 엔드포인트, 5계층 보안(DLP/GeoIP 포함), NICE KYC / ChatGPT 등 외부 API 다수 연동.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>NICE KYC, AI 보고서 생성 등 외부 API 다수 연동 (백오피스 통합)</li>
+                  <li>VICS 규제 5종 양식 및 결재 워크플로우</li>
+                  <li>5계층 보안 + DLP + GeoIP 차단</li>
+                  <li>22 도메인 모듈 분리 설계, 80+ 엔티티</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <ul>
+                  <li><strong>외부 API 다수 연동 + 단일 게이트웨이 구조</strong> — 본 프로젝트의 Zendesk·ERP·라이선스·SendSafely 연동과 동일한 구조</li>
+                  <li><strong>인증/인가/감사로그 일원화</strong> — 본 프로젝트의 게이트웨이 코어 레이어 설계 경험에 직접 매칭</li>
+                  <li><strong>대규모 백엔드 API 설계·운영 경험</strong> — API 명세서 기반 독립 개발 역량 보유</li>
+                </ul>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">NestJS</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Next.js</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">MySQL</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">AWS</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">NICE KYC</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">ChatGPT API</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">핀테크 / P2P 대출</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">P2P 크라우드펀딩 플랫폼</h3>
+              <p class="mt-1 text-sm text-slate-400">B2C 핀테크 · UI/UX 리뉴얼</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>P2P 분할 투자 플랫폼. 80+ 엔티티, 330+ API 패턴, 15+ 외부 API 연동(NICE KYC: CheckPlus/SafeKey/NPAC, 가상계좌: Seyfert/PayGate), 3 크론잡 운영 자동화.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>15+ 외부 API 연동 (KYC, 결제, 가상계좌, 인증 등)</li>
+                  <li>3 크론잡 — 정산·동기화·만기 처리 자동화</li>
+                  <li>4종 대출 유형 별 비즈니스 로직 분기</li>
+                  <li>외부 시스템 비동기 상태 수신 및 분기 처리</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <ul>
+                  <li><strong>외부 API 다수 연동 + 비동기 상태 수신</strong> — 본 프로젝트 ERP 비동기 연동과 동일 패턴</li>
+                  <li><strong>배치(크론잡) 운영 자동화 경험</strong> — 본 프로젝트 조직 생성·티켓 자동삭제·고객DB 동기화 배치에 직접 적용</li>
+                  <li><strong>인증·감사로그·재시도/실패 처리</strong> — 핀테크 수준의 안정성 요건 처리 경험 보유</li>
+                </ul>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Python</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Django</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">MySQL</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">AWS S3</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">NICE KYC</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">PayGate</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">B2B SaaS / 전자결재</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">엔터프라이즈 전자결재 SaaS</h3>
+              <p class="mt-1 text-sm text-slate-400">B2B SaaS · 약 9주</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>다단계 전자결재 엔진 + 외부 셀프서비스 포탈 SaaS. 120~150 API 엔드포인트, 34 엔티티, 7 사용자 역할 RBAC, 6계층 보안, 다국어/규제 보고.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>120~150 API 엔드포인트의 백엔드 API 설계·운영</li>
+                  <li>토큰 기반 외부 셀프서비스 포탈 (외부 시스템 인증 연계)</li>
+                  <li>6계층 보안 + 7 사용자 역할 RBAC</li>
+                  <li>VICS 규제 보고, 다국어 지원</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <ul>
+                  <li><strong>인증·인가·감사로그</strong> — 본 프로젝트 게이트웨이 인증/감사로그 요구사항과 직접 매칭</li>
+                  <li><strong>대규모 API 명세서 기반 독립 개발</strong> — 본 프로젝트 "API 명세서 기반 독립 개발 가능" 요건에 부합</li>
+                  <li><strong>외부 시스템 연동 + 토큰 인증</strong> — Basic Auth / API Token 처리 경험</li>
+                </ul>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">NestJS</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Next.js</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">MySQL</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">CASL (RBAC)</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Docker</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-brand-50 p-6 text-center shadow-soft md:p-10">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 md:text-2xl">함께 만들어 가겠습니다</h2>
+            <p class="mx-auto mt-3 max-w-lg text-sm leading-7 text-slate-600">프로젝트에 대해 더 자세한 논의를 원하시면 미팅을 신청해 주세요.</p>
+          </div>
+        </div>
+
+        <div id="page-nav" class="mt-6 flex items-center justify-between gap-4" style="display:none;">
+          <a id="nav-prev" href="#home"
+             class="group flex items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-3 shadow-soft backdrop-blur transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+            <svg class="w-5 h-5 text-slate-400 transition group-hover:text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            <span>
+              <span class="block text-xs text-slate-400">이전</span>
+              <span id="nav-prev-label" class="block text-sm font-semibold text-slate-700 group-hover:text-sky-700">홈</span>
+            </span>
+          </a>
+          <a id="nav-next" href="#overview"
+             class="group flex items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-3 shadow-soft backdrop-blur transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white text-right ml-auto">
+            <span>
+              <span class="block text-xs text-slate-400">다음</span>
+              <span id="nav-next-label" class="block text-sm font-semibold text-slate-700 group-hover:text-sky-700">프로젝트 소개</span>
+            </span>
+            <svg class="w-5 h-5 text-slate-400 transition group-hover:text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+
+      </main>
+    </div>
+
+    <footer class="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-500">
+      &copy; 2026 &middot; 본 제안서는 기간계 시스템과 Zendesk 연동 기능 개발 프로젝트를 위해 작성되었습니다.
+    </footer>
+  </div>
+
+  <script>
+    const pages = ['home', 'overview', 'estimate', 'manday', 'prd', 'timeline', 'portfolio'];
+    const pageLabels = {
+      home: '홈', overview: '프로젝트 소개', estimate: '견적서',
+      manday: '공수계산서', prd: 'PRD', timeline: '일정 제안', portfolio: '유사 프로젝트 경험'
+    };
+
+    function navigate(pageId) {
+      if (!pages.includes(pageId)) pageId = 'home';
+      document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('page-' + pageId);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.nav-link').forEach(link => {
+        if (link.dataset.page === pageId) {
+          link.className = 'nav-link block rounded-xl border px-3 py-2 text-sm border-sky-200 bg-sky-50 font-medium text-sky-700';
+        } else {
+          link.className = 'nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900';
+        }
+      });
+      updatePageNav(pageId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      closeSidebar();
+    }
+
+    function updatePageNav(pageId) {
+      const nav = document.getElementById('page-nav');
+      const idx = pages.indexOf(pageId);
+      const prevBtn = document.getElementById('nav-prev');
+      const nextBtn = document.getElementById('nav-next');
+      const prevLabel = document.getElementById('nav-prev-label');
+      const nextLabel = document.getElementById('nav-next-label');
+      nav.style.display = (pageId === 'home') ? 'none' : 'flex';
+      if (idx > 0) {
+        prevBtn.href = '#' + pages[idx - 1];
+        prevLabel.textContent = pageLabels[pages[idx - 1]];
+        prevBtn.style.visibility = 'visible';
+      } else {
+        prevBtn.style.visibility = 'hidden';
+      }
+      if (idx < pages.length - 1) {
+        nextBtn.href = '#' + pages[idx + 1];
+        nextLabel.textContent = pageLabels[pages[idx + 1]];
+        nextBtn.style.visibility = 'visible';
+      } else {
+        nextBtn.style.visibility = 'hidden';
+      }
+    }
+
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebar-backdrop').classList.remove('open');
+    }
+
+    function handleHash() {
+      const hash = (location.hash || '#home').replace('#', '');
+      navigate(hash);
+    }
+    window.addEventListener('hashchange', handleHash);
+    window.addEventListener('DOMContentLoaded', handleHash);
+
+    document.getElementById('sidebar-toggle').addEventListener('click', function() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebar-backdrop').classList.toggle('open');
+    });
+  </script>
+</body>
+</html>
